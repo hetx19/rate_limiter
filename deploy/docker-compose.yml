@@ -1,0 +1,26 @@
+# Local Redis container for integration tests and development.
+# Uses an arm64 image to avoid Rosetta emulation overhead in latency runs.
+
+services:
+  redis:
+    image: redis:7.2.7-alpine
+    platform: linux/arm64
+    container_name: rl-redis
+    ports:
+      - "6379:6379"
+    command:
+      - redis-server
+      # Keyspace notifications let integration tests observe TTL expiry without polling.
+      - --notify-keyspace-events
+      - KEA
+      # Cap memory on local dev machines.
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+    restart: "no"

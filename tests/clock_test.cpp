@@ -1,6 +1,6 @@
 #include <rl/clock.hpp>
 
-#include <chrono> // IWYU pragma: keep
+#include <chrono>
 #include <gtest/gtest.h>
 
 using namespace std::chrono_literals;
@@ -26,8 +26,7 @@ TEST(FakeClockTest, MultipleAdvancesAccumulate) {
 }
 
 TEST(FakeClockTest, CopiesShareTimeline) {
-  // Copies share state so multiple injected components observe the same
-  // timeline.
+  // Copies share state so multiple components advance along one timeline.
   rl::FakeClock original;
   rl::FakeClock copy = original;
 
@@ -54,8 +53,7 @@ TEST(FakeClockTest, SetAbsoluteTime) {
 
 TEST(SteadyClockTest, NowReturnsNonZero) {
   rl::SteadyClock clock;
-  // steady_clock's epoch is implementation-defined (typically system boot
-  // time), but on any running machine it will be well past zero.
+  // steady_clock's epoch is platform-defined, though always positive once booted.
   auto tp = clock.now();
   EXPECT_GT(tp.time_since_epoch().count(), 0);
 }

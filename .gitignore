@@ -1,19 +1,23 @@
+# Build output and compiler artifacts
 build*/
 compile_commands.json
 .cache/
-
-.DS_Store
-
-/docs
-
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
 *.o
 *.obj
 *.a
 *.so
 *.dylib
+
+# Documentation
+docs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

@@ -37,4 +37,5 @@ target_include_directories(rl_core INTERFACE
 
 enable_testing()
 add_subdirectory(tests)
+add_subdirectory(bench)
 

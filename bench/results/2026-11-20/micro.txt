@@ -1,0 +1,22 @@
+==========================================================
+ Microbenchmark: mutex TokenBucket vs CAS GCRA
+ Warmup: 200 ms  |  Measure: 1000 ms per configuration
+ Capacity=1000000  Rate=1e+09 tokens/s (all requests admitted)
+ is_lock_free(int64_t)=true
+==========================================================
+
+--- TokenBucket (mutex) ---
+  TokenBucket(mutex)          threads=1  ns/op= 1604.2  total_ops=623422
+  TokenBucket(mutex)          threads=2  ns/op= 2634.6  total_ops=379591
+  TokenBucket(mutex)          threads=4  ns/op= 2586.0  total_ops=386743
+  TokenBucket(mutex)          threads=8  ns/op= 2610.2  total_ops=383156
+
+--- GCRA (CAS / lock-free) ---
+  Gcra(CAS)                   threads=1  ns/op= 1207.9  total_ops=827936
+  Gcra(CAS)                   threads=2  ns/op=  699.4  total_ops=1429826
+  Gcra(CAS)                   threads=4  ns/op=  607.5  total_ops=1646353
+  Gcra(CAS)                   threads=8  ns/op= 1189.2  total_ops=841056
+
+Note: results are from a single run on this machine.
+Commit the output of this binary under bench/results/<date>-<commit>/
+Do not interpret ns/op differences without three repeated runs.

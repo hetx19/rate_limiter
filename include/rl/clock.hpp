@@ -1,14 +1,13 @@
 #pragma once
 
-// Injectable monotonic clock interface for rate limiters.
-// Enables deterministic unit testing without thread sleeps.
+// Monotonic clock interface so limiters can be tested deterministically.
 
 #include <chrono>
 #include <memory>
 
 namespace rl {
 
-// Abstract base clock injected into limiters to allow swapping in test clocks.
+// Time source interface injected into rate limiters.
 class Clock {
 public:
     using time_point = std::chrono::steady_clock::time_point;
@@ -19,7 +18,7 @@ public:
     [[nodiscard]] virtual time_point now() const = 0;
 };
 
-// Production clock implementation wrapping std::chrono::steady_clock.
+// Production clock wrapping std::chrono::steady_clock.
 class SteadyClock final : public Clock {
 public:
     [[nodiscard]] time_point now() const override {
@@ -27,7 +26,7 @@ public:
     }
 };
 
-// Test clock whose copies share a timeline via shared_ptr for thread sync.
+// Test clock whose copies share one timeline so callers stay in sync.
 class FakeClock final : public Clock {
 public:
     FakeClock()
@@ -42,12 +41,10 @@ public:
         return *now_;
     }
 
-    // Advances the shared timeline forward by duration d.
     void advance(duration d) {
         *now_ += d;
     }
 
-    // Sets the shared timeline directly to a given timestamp.
     void set(time_point tp) {
         *now_ = tp;
     }
@@ -57,5 +54,3 @@ private:
 };
 
 }  // namespace rl
-
-
