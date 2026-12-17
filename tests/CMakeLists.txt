@@ -10,9 +10,16 @@ target_link_libraries(gcra_test PRIVATE rl_core GTest::gtest_main)
 add_executable(sliding_window_test sliding_window_test.cpp)
 target_link_libraries(sliding_window_test PRIVATE rl_core GTest::gtest_main)
 
+add_executable(store_test store_test.cpp)
+target_link_libraries(store_test PRIVATE rl_store GTest::gtest_main)
+target_include_directories(store_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
 include(GoogleTest)
 gtest_discover_tests(clock_test)
 gtest_discover_tests(token_bucket_test)
 gtest_discover_tests(gcra_test)
 gtest_discover_tests(sliding_window_test)
+gtest_discover_tests(store_test)
+
+add_subdirectory(integration)
 

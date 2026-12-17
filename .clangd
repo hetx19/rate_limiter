@@ -1,4 +1,4 @@
 CompileFlags:
   # Include root for resolving <rl/...> headers during standalone index passes.
-  Add: [-Iinclude]
+  Add: [-Iinclude, -std=c++23]
   CompilationDatabase: "build"
