@@ -18,3 +18,13 @@ target_compile_definitions(redis_store_test PRIVATE
 
 include(GoogleTest)
 gtest_discover_tests(redis_store_test PROPERTIES LABELS integration)
+
+add_executable(rls_test rls_test.cpp)
+target_link_libraries(rls_test PRIVATE
+    rl_service
+    GTest::gtest_main
+)
+target_include_directories(rls_test PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+)
+gtest_discover_tests(rls_test DISCOVERY_TIMEOUT 30 PROPERTIES LABELS rls)

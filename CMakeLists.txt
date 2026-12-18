@@ -1,8 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
 
-# Allow vendored deps (hiredis 1.2.0, redis++ 1.3.13) with older cmake_minimum_required on CMake 4.x.
-set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
-
 project(ratelimiter LANGUAGES CXX C)
 
 # C++23 enables std::expected<T,E> used by IRateLimitStore::acquire().
@@ -35,6 +32,11 @@ FetchContent_Declare(
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
+
+# Scope policy version 3.10 around vendored deps (hiredis 1.2.0, redis++ 1.3.13)
+# that declare cmake_minimum_required(< 3.10), avoiding CMake 4.x errors and
+# < 3.10 deprecation warnings without modifying third-party files.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 
 # hiredis v1.2.0: build static and disable find_package inside redis-plus-plus
 # so CHECK_SYMBOL_EXISTS uses raw HIREDIS_HEADER/HIREDIS_LIB paths instead of
@@ -90,6 +92,7 @@ set(REDIS_PLUS_PLUS_BUILD_STATIC ON  CACHE BOOL "Build static redis++ library" F
 # and we only need the static variant here.
 set(REDIS_PLUS_PLUS_BUILD_SHARED OFF CACHE BOOL "Disable shared redis++ library" FORCE)
 FetchContent_MakeAvailable(redis_plus_plus)
+unset(CMAKE_POLICY_VERSION_MINIMUM)
 
 # redis-plus-plus generates hiredis_features.h in its build directory (not
 # source directory). Consumers of redis++_static must add the build dir to
@@ -112,6 +115,54 @@ target_include_directories(redis++_static SYSTEM PUBLIC
     $<BUILD_INTERFACE:${hiredis_staging_include}>
     $<BUILD_INTERFACE:${redis_plus_plus_binary_dir}/src>)
 
+# System dependencies for the gRPC service and JSON config loader.
+find_package(yyjson CONFIG REQUIRED)
+find_package(Protobuf CONFIG REQUIRED)
+find_package(gRPC CONFIG REQUIRED)
+
+# Generate Envoy RLS v3 C++/gRPC sources into the build directory.
+set(RL_PROTO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/proto")
+set(RL_PROTO_GEN_DIR "${CMAKE_BINARY_DIR}/generated")
+file(MAKE_DIRECTORY "${RL_PROTO_GEN_DIR}")
+
+set(RL_PROTO_FILES
+    "${RL_PROTO_DIR}/envoy/extensions/common/ratelimit/v3/ratelimit.proto"
+    "${RL_PROTO_DIR}/envoy/service/ratelimit/v3/rls.proto"
+)
+set(RL_PROTO_SRCS
+    "${RL_PROTO_GEN_DIR}/envoy/extensions/common/ratelimit/v3/ratelimit.pb.cc"
+    "${RL_PROTO_GEN_DIR}/envoy/service/ratelimit/v3/rls.pb.cc"
+    "${RL_PROTO_GEN_DIR}/envoy/service/ratelimit/v3/rls.grpc.pb.cc"
+)
+set(RL_PROTO_HDRS
+    "${RL_PROTO_GEN_DIR}/envoy/extensions/common/ratelimit/v3/ratelimit.pb.h"
+    "${RL_PROTO_GEN_DIR}/envoy/service/ratelimit/v3/rls.pb.h"
+    "${RL_PROTO_GEN_DIR}/envoy/service/ratelimit/v3/rls.grpc.pb.h"
+)
+
+add_custom_command(
+    OUTPUT ${RL_PROTO_SRCS} ${RL_PROTO_HDRS}
+    COMMAND $<TARGET_FILE:protobuf::protoc>
+        --proto_path=${RL_PROTO_DIR}
+        --cpp_out=${RL_PROTO_GEN_DIR}
+        --grpc_out=${RL_PROTO_GEN_DIR}
+        --plugin=protoc-gen-grpc=$<TARGET_FILE:gRPC::grpc_cpp_plugin>
+        ${RL_PROTO_FILES}
+    DEPENDS ${RL_PROTO_FILES}
+    COMMENT "Generating C++ and gRPC code from Envoy RLS v3 protos"
+    VERBATIM
+)
+
+add_library(rl_proto STATIC ${RL_PROTO_SRCS})
+target_compile_options(rl_proto PRIVATE -w)
+target_include_directories(rl_proto SYSTEM PUBLIC
+    $<BUILD_INTERFACE:${RL_PROTO_GEN_DIR}>
+)
+target_link_libraries(rl_proto PUBLIC
+    gRPC::grpc++
+    protobuf::libprotobuf
+)
+
 # Header-only core library (no I/O dependencies).
 add_library(rl_core INTERFACE)
 target_include_directories(rl_core INTERFACE
@@ -131,6 +182,41 @@ target_include_directories(rl_store PRIVATE
 target_link_libraries(rl_store PUBLIC
     rl_core
     redis++::redis++_static
+)
+
+# Static startup rule registry (depends only on rl_core + yyjson).
+add_library(rl_limit_config STATIC src/limit_config.cpp)
+target_include_directories(rl_limit_config PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+target_include_directories(rl_limit_config PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(rl_limit_config PUBLIC
+    rl_core
+    yyjson::yyjson
+)
+
+# Envoy RLS v3 gRPC service library.
+add_library(rl_service STATIC src/rls_service.cpp)
+target_include_directories(rl_service PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
+target_include_directories(rl_service PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(rl_service PUBLIC
+    rl_store
+    rl_limit_config
+    rl_proto
+)
+
+add_executable(ratelimiter src/main.cpp)
+target_include_directories(ratelimiter PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(ratelimiter PRIVATE
+    rl_service
 )
 
 enable_testing()

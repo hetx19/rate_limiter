@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package envoy.extensions.common.ratelimit.v3;
+
+import "google/protobuf/wrappers.proto";
+
+// Trimmed wire-compatible copy of Envoy's RateLimitDescriptor (v3).
+// Preserves original package, message names, and field numbers.
+message RateLimitDescriptor {
+  message Entry {
+    string key = 1;
+    string value = 2;
+  }
+
+  repeated Entry entries = 1;
+  google.protobuf.UInt64Value hits_addend = 3;
+}

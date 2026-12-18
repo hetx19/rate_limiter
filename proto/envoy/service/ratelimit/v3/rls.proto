@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package envoy.service.ratelimit.v3;
+
+import "envoy/extensions/common/ratelimit/v3/ratelimit.proto";
+import "google/protobuf/duration.proto";
+
+// Trimmed wire-compatible copy of Envoy's RateLimitService (v3).
+// Preserves original package, service, message names, and field numbers.
+service RateLimitService {
+  rpc ShouldRateLimit(RateLimitRequest) returns (RateLimitResponse) {}
+}
+
+message RateLimitRequest {
+  string domain = 1;
+  repeated envoy.extensions.common.ratelimit.v3.RateLimitDescriptor descriptors = 2;
+  uint32 hits_addend = 3;
+}
+
+message RateLimitResponse {
+  enum Code {
+    UNKNOWN = 0;
+    OK = 1;
+    OVER_LIMIT = 2;
+  }
+
+  message RateLimit {
+    enum Unit {
+      UNKNOWN = 0;
+      SECOND = 1;
+      MINUTE = 2;
+      HOUR = 3;
+      DAY = 4;
+      MONTH = 5;
+      YEAR = 6;
+    }
+
+    string name = 3;
+    uint32 requests_per_unit = 1;
+    Unit unit = 2;
+  }
+
+  message DescriptorStatus {
+    Code code = 1;
+    RateLimit current_limit = 2;
+    uint32 limit_remaining = 3;
+    google.protobuf.Duration duration_until_reset = 4;
+  }
+
+  Code overall_code = 1;
+  repeated DescriptorStatus statuses = 2;
+}
